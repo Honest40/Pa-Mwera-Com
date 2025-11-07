@@ -1,0 +1,666 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>🔥 Pa Mwera - Advanced Social Media with Phone Auth</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Poppins&display=swap');
+  body {
+    margin: 0; font-family: 'Poppins', sans-serif; background: #fff0f0; color: #c70000;
+    display: flex; flex-direction: column; min-height: 100vh;
+  }
+  header {
+    background: #c70000; color: white; padding: 1rem 2rem; font-weight: 700;
+    font-size: 1.6rem; text-align: center; box-shadow: 0 3px 8px rgba(199,0,0,0.6);
+  }
+  main {
+    flex-grow: 1;
+    display: flex; justify-content: center; align-items: center;
+    padding: 1rem;
+    background: linear-gradient(135deg, #fff0f0 0%, #ffe6e6 100%);
+  }
+  .hidden { display: none !important; }
+  .form-box {
+    background: white; padding: 2rem; border-radius: 1rem; box-shadow: 0 4px 15px rgba(199,0,0,0.3);
+    width: 360px; max-width: 95vw; text-align: center;
+  }
+  input, textarea {
+    width: 90%; margin: 0.6rem 0; padding: 0.8rem; font-size: 1rem; border-radius: 0.6rem;
+    border: 1.5px solid #c70000; outline: none; transition: border-color 0.3s;
+  }
+  input:focus, textarea:focus {
+    border-color: #a80000;
+  }
+  button {
+    width: 95%; background: #c70000; color: white; border: none; padding: 0.8rem;
+    font-weight: 600; border-radius: 1rem; cursor: pointer; margin-top: 1rem;
+    transition: background-color 0.3s;
+  }
+  button:hover:not(:disabled) {
+    background: #a80000;
+  }
+  button:disabled {
+    background: #c7c7c7;
+    cursor: default;
+  }
+  a {
+    color: #c70000; font-weight: 600; cursor: pointer; text-decoration: none;
+  }
+  a:hover {
+    text-decoration: underline;
+  }
+  #message {
+    margin-top: 1rem; font-weight: 600; min-height: 1.5rem;
+  }
+  .link-btn {
+    background: none; border: none; color: #c70000; font-weight: 600; cursor: pointer;
+    padding: 0; font-size: 1rem; margin-top: 0.5rem;
+  }
+  #dashboard {
+    max-width: 800px;
+    width: 100%;
+  }
+  #dashboard header {
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  #dashboard h2 {
+    margin: 0;
+  }
+  #logoutBtn {
+    max-width: 140px;
+  }
+  #postForm {
+    margin-top: 1rem;
+    background: white; padding: 1rem; border-radius: 1rem;
+    box-shadow: 0 4px 15px rgba(199,0,0,0.15);
+  }
+  #postInput {
+    width: 100%; resize: vertical; min-height: 80px;
+  }
+  #postsList {
+    margin-top: 1rem;
+  }
+  .post {
+    background: white; margin-bottom: 1rem; padding: 1rem 1.2rem; border-radius: 1rem;
+    box-shadow: 0 3px 10px rgba(199,0,0,0.1); position: relative;
+  }
+  .post-header {
+    font-weight: 700; margin-bottom: 0.6rem; display: flex; justify-content: space-between; align-items: center;
+  }
+  .post-email {
+    font-size: 0.85rem; color: #a80000;
+  }
+  .post-content {
+    font-size: 1rem; margin-bottom: 0.8rem;
+    white-space: pre-wrap;
+  }
+  .post-actions {
+    display: flex; gap: 1rem; font-size: 0.9rem; color: #a80000; cursor: pointer;
+    user-select: none;
+  }
+  .post-actions span:hover {
+    text-decoration: underline;
+  }
+  .like-count {
+    margin-left: 0.3rem; font-weight: 700;
+  }
+  .edit-area {
+    width: 100%; min-height: 70px; margin-bottom: 0.5rem; border-radius: 0.6rem;
+    border: 1.5px solid #c70000; padding: 0.5rem; resize: vertical;
+  }
+  .save-btn {
+    background: #a80000; padding: 0.4rem 1rem; border-radius: 1rem; color: white;
+    border: none; cursor: pointer;
+    transition: background-color 0.3s;
+  }
+  .save-btn:hover {
+    background: #7a0000;
+  }
+  @media (max-width: 600px) {
+    main {
+      padding: 0.5rem;
+    }
+    .form-box {
+      width: 95vw;
+    }
+    #dashboard {
+      max-width: 100%;
+    }
+  }
+  /* Phone auth recaptcha container */
+  #recaptcha-container {
+    margin: 1rem auto;
+    max-width: 300px;
+  }
+</style>
+</head>
+<body>
+
+<header>🔥 Pa Mwera - Social Network</header>
+
+<main>
+  <!-- Toggle login method -->
+  <div style="text-align:center; margin-bottom:1rem;">
+    <button id="emailToggle" style="margin-right:0.5rem;">Email Login/Signup</button>
+    <button id="phoneToggle">Phone Login/Signup</button>
+  </div>
+
+  <!-- Email Login Form -->
+  <div class="form-box" id="emailLoginForm">
+    <h2>Email Login</h2>
+    <input type="email" id="loginEmail" placeholder="Email" autocomplete="username" />
+    <input type="password" id="loginPassword" placeholder="Password" autocomplete="current-password" />
+    <button id="loginBtn">Login</button>
+    <button class="link-btn" id="forgotPasswordBtn">Forgot Password?</button>
+    <p>Don't have an account? <a id="showEmailSignup">Sign up</a></p>
+    <p id="emailLoginMessage" role="alert"></p>
+  </div>
+
+  <!-- Email Signup Form -->
+  <div class="form-box hidden" id="emailSignupForm">
+    <h2>Create Account (Email)</h2>
+    <input type="email" id="signupEmail" placeholder="Email" autocomplete="username" />
+    <input type="password" id="signupPassword" placeholder="Password (min 6 chars)" autocomplete="new-password" />
+    <button id="signupBtn">Sign Up</button>
+    <p>Already have an account? <a id="showEmailLogin">Login</a></p>
+    <p id="emailSignupMessage" role="alert"></p>
+  </div>
+
+  <!-- Forgot Password Form -->
+  <div class="form-box hidden" id="resetForm">
+    <h2>Reset Password</h2>
+    <input type="email" id="resetEmail" placeholder="Enter your email" autocomplete="username" />
+    <button id="resetBtn">Send Reset Email</button>
+    <p>Remembered your password? <a id="backToEmailLogin">Login</a></p>
+    <p id="resetMessage" role="alert"></p>
+  </div>
+
+  <!-- Phone Auth Form -->
+  <div class="form-box hidden" id="phoneAuthForm">
+    <h2>Phone Login / Signup</h2>
+    <input type="tel" id="phoneNumber" placeholder="+260XXXXXXXXX" />
+    <div id="recaptcha-container"></div>
+    <button id="sendOTPBtn">Send OTP</button>
+
+    <div class="hidden" id="otpSection" style="margin-top:1rem;">
+      <input type="text" id="otpInput" placeholder="Enter OTP" maxlength="6" />
+      <button id="verifyOTPBtn">Verify OTP</button>
+    </div>
+    <p id="phoneAuthMessage" role="alert"></p>
+  </div>
+
+  <!-- Dashboard -->
+  <section class="hidden" id="dashboard">
+    <header>
+      <h2>Welcome, <span id="userEmailOrPhone"></span>!</h2>
+      <button id="logoutBtn">Logout</button>
+    </header>
+
+    <div id="emailVerifiedMessage" style="color:green; font-weight:600; margin-top:0.5rem;"></div>
+    <div id="emailVerifyActions" style="margin-top:0.5rem;">
+      <button id="sendVerificationBtn" style="background:#a80000; color:white; padding:0.4rem 1rem; border-radius:1rem; border:none; cursor:pointer;">Send Verification Email</button>
+    </div>
+
+    <form id="postForm">
+      <textarea id="postInput" placeholder="What's on your mind?" maxlength="280" required></textarea>
+      <button id="postBtn" disabled>Post</button>
+    </form>
+
+    <div id="postsList" aria-live="polite" style="margin-top:1.5rem;"></div>
+  </section>
+</main>
+
+<!-- Firebase SDKs -->
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/12.5.0/firebase-app.js";
+  import {
+    getAuth,
+    createUserWithEmailAndPassword,
+    signInWithEmailAndPassword,
+    onAuthStateChanged,
+    sendPasswordResetEmail,
+    signOut,
+    sendEmailVerification,
+    reload,
+    RecaptchaVerifier,
+    signInWithPhoneNumber,
+  } from "https://www.gstatic.com/firebasejs/12.5.0/firebase-auth.js";
+
+  import {
+    getFirestore,
+    collection,
+    addDoc,
+    onSnapshot,
+    query,
+    orderBy,
+    doc,
+    deleteDoc,
+    updateDoc,
+  } from "https://www.gstatic.com/firebasejs/12.5.0/firebase-firestore.js";
+
+  // --- YOUR FIREBASE CONFIG ---
+  const firebaseConfig = {
+    apiKey: "AIzaSyC92g51j4qHlLgvf1GBHJfR58BlJ5rg7JQ",
+    authDomain: "pa-mwera-social.firebaseapp.com",
+    projectId: "pa-mwera-social",
+    storageBucket: "pa-mwera-social.appspot.com",
+    messagingSenderId: "255473977095",
+    appId: "1:255473977095:web:f00d408a2f9693040027a2"
+  };
+
+  // Initialize Firebase
+  const app = initializeApp(firebaseConfig);
+  const auth = getAuth(app);
+  const db = getFirestore(app);
+
+  // UI Elements
+  const emailLoginForm = document.getElementById("emailLoginForm");
+  const emailSignupForm = document.getElementById("emailSignupForm");
+  const resetForm = document.getElementById("resetForm");
+  const phoneAuthForm = document.getElementById("phoneAuthForm");
+  const dashboard = document.getElementById("dashboard");
+
+  const emailToggle = document.getElementById("emailToggle");
+  const phoneToggle = document.getElementById("phoneToggle");
+
+  // Email auth forms
+  const showEmailSignup = document.getElementById("showEmailSignup");
+  const showEmailLogin = document.getElementById("showEmailLogin");
+  const forgotPasswordBtn = document.getElementById("forgotPasswordBtn");
+  const backToEmailLogin = document.getElementById("backToEmailLogin");
+
+  // Buttons and inputs
+  const loginBtn = document.getElementById("loginBtn");
+  const signupBtn = document.getElementById("signupBtn");
+  const resetBtn = document.getElementById("resetBtn");
+  const logoutBtn = document.getElementById("logoutBtn");
+  const postBtn = document.getElementById("postBtn");
+
+  // Email login inputs & messages
+  const loginEmail = document.getElementById("loginEmail");
+  const loginPassword = document.getElementById("loginPassword");
+  const emailLoginMessage = document.getElementById("emailLoginMessage");
+
+  // Email signup inputs & messages
+  const signupEmail = document.getElementById("signupEmail");
+  const signupPassword = document.getElementById("signupPassword");
+  const emailSignupMessage = document.getElementById("emailSignupMessage");
+
+  // Reset form
+  const resetEmail = document.getElementById("resetEmail");
+  const resetMessage = document.getElementById("resetMessage");
+
+  // Phone Auth Elements
+  const phoneNumberInput = document.getElementById("phoneNumber");
+  const sendOTPBtn = document.getElementById("sendOTPBtn");
+  const otpSection = document.getElementById("otpSection");
+  const otpInput = document.getElementById("otpInput");
+  const verifyOTPBtn = document.getElementById("verifyOTPBtn");
+  const phoneAuthMessage = document.getElementById("phoneAuthMessage");
+  const recaptchaContainer = document.getElementById("recaptcha-container");
+
+  // Dashboard elements
+  const userEmailOrPhone = document.getElementById("userEmailOrPhone");
+  const emailVerifiedMessage = document.getElementById("emailVerifiedMessage");
+  const emailVerifyActions = document.getElementById("emailVerifyActions");
+  const sendVerificationBtn = document.getElementById("sendVerificationBtn");
+  const postInput = document.getElementById("postInput");
+  const postsList = document.getElementById("postsList");
+  const postForm = document.getElementById("postForm");
+
+  // Manage views visibility
+  function showView(view) {
+    [emailLoginForm, emailSignupForm, resetForm, phoneAuthForm, dashboard].forEach(v => v.classList.add("hidden"));
+    view.classList.remove("hidden");
+    clearMessages();
+  }
+
+  // Clear all messages
+  function clearMessages() {
+    emailLoginMessage.textContent = "";
+    emailSignupMessage.textContent = "";
+    resetMessage.textContent = "";
+    phoneAuthMessage.textContent = "";
+  }
+
+  // Toggle login method buttons styles
+  function setToggleActive(active) {
+    if (active === "email") {
+      emailToggle.disabled = true;
+      phoneToggle.disabled = false;
+      showView(emailLoginForm);
+    } else {
+      emailToggle.disabled = false;
+      phoneToggle.disabled = true;
+      showView(phoneAuthForm);
+    }
+  }
+
+  emailToggle.addEventListener("click", () => setToggleActive("email"));
+  phoneToggle.addEventListener("click", () => setToggleActive("phone"));
+
+  // Links to toggle email login/signup/reset
+  showEmailSignup.addEventListener("click", () => showView(emailSignupForm));
+  showEmailLogin.addEventListener("click", () => showView(emailLoginForm));
+  forgotPasswordBtn.addEventListener("click", () => showView(resetForm));
+  backToEmailLogin.addEventListener("click", () => showView(emailLoginForm));
+
+  // EMAIL SIGNUP
+  signupBtn.addEventListener("click", async () => {
+    clearMessages();
+    const email = signupEmail.value.trim();
+    const password = signupPassword.value.trim();
+
+    if (!email || !password) {
+      emailSignupMessage.style.color = "red";
+      emailSignupMessage.textContent = "Please fill all fields.";
+      return;
+    }
+    if (password.length < 6) {
+      emailSignupMessage.style.color = "red";
+      emailSignupMessage.textContent = "Password must be at least 6 characters.";
+      return;
+    }
+    try {
+      await createUserWithEmailAndPassword(auth, email, password);
+      emailSignupMessage.style.color = "green";
+      emailSignupMessage.textContent = "Account created! Please check your email to verify your account.";
+    } catch (error) {
+      emailSignupMessage.style.color = "red";
+      emailSignupMessage.textContent = error.message;
+    }
+  });
+
+  // EMAIL LOGIN
+  loginBtn.addEventListener("click", async () => {
+    clearMessages();
+    const email = loginEmail.value.trim();
+    const password = loginPassword.value.trim();
+
+    if (!email || !password) {
+      emailLoginMessage.style.color = "red";
+      emailLoginMessage.textContent = "Please fill all fields.";
+      return;
+    }
+
+    try {
+      await signInWithEmailAndPassword(auth, email, password);
+    } catch (error) {
+      emailLoginMessage.style.color = "red";
+      emailLoginMessage.textContent = error.message;
+    }
+  });
+
+  // PASSWORD RESET
+  resetBtn.addEventListener("click", async () => {
+    clearMessages();
+    const email = resetEmail.value.trim();
+
+    if (!email) {
+      resetMessage.style.color = "red";
+      resetMessage.textContent = "Please enter your email.";
+      return;
+    }
+
+    try {
+      await sendPasswordResetEmail(auth, email);
+      resetMessage.style.color = "green";
+      resetMessage.textContent = "Password reset email sent!";
+    } catch (error) {
+      resetMessage.style.color = "red";
+      resetMessage.textContent = error.message;
+    }
+  });
+
+  // LOGOUT
+  logoutBtn.addEventListener("click", async () => {
+    try {
+      await signOut(auth);
+      setToggleActive("email");
+    } catch (error) {
+      alert("Error logging out: " + error.message);
+    }
+  });
+
+  // EMAIL VERIFICATION
+  sendVerificationBtn.addEventListener("click", async () => {
+    if (auth.currentUser) {
+      try {
+        await sendEmailVerification(auth.currentUser);
+        alert("Verification email sent. Please check your inbox.");
+      } catch (error) {
+        alert("Error sending verification email: " + error.message);
+      }
+    }
+  });
+
+  // POST BUTTON ENABLE/DISABLE
+  postInput.addEventListener("input", () => {
+    postBtn.disabled = postInput.value.trim() === "";
+  });
+
+  // POST SUBMIT
+  postForm.addEventListener("submit", async e => {
+    e.preventDefault();
+    if (!auth.currentUser) return;
+
+    const content = postInput.value.trim();
+    if (!content) return;
+
+    try {
+      await addDoc(collection(db, "posts"), {
+        content,
+        userEmail: auth.currentUser.email || auth.currentUser.phoneNumber || "Unknown",
+        userId: auth.currentUser.uid,
+        createdAt: Date.now(),
+        likes: [],
+      });
+      postInput.value = "";
+      postBtn.disabled = true;
+    } catch (error) {
+      alert("Error posting: " + error.message);
+    }
+  });
+
+  // UTILS
+  function escapeHtml(text) {
+    const div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
+  }
+
+  // Render posts realtime
+  function renderPost(postDoc) {
+    const post = postDoc.data();
+    const postId = postDoc.id;
+    const postDiv = document.createElement("div");
+    postDiv.className = "post";
+    postDiv.setAttribute("data-id", postId);
+
+    const isOwner = auth.currentUser && auth.currentUser.uid === post.userId;
+    const liked = auth.currentUser && post.likes.includes(auth.currentUser.uid);
+
+    postDiv.innerHTML = `
+      <div class="post-header">
+        <span class="post-email">${escapeHtml(post.userEmail)}</span>
+        <span>${new Date(post.createdAt).toLocaleString()}</span>
+      </div>
+      <div class="post-content" aria-live="polite">${escapeHtml(post.content)}</div>
+      <div class="post-actions">
+        <span class="like-btn" role="button" tabindex="0">${liked ? '❤️' : '🤍'} Like <span class="like-count">${post.likes.length}</span></span>
+        ${isOwner ? '<span class="edit-btn" role="button" tabindex="0">✏️ Edit</span> <span class="delete-btn" role="button" tabindex="0">🗑️ Delete</span>' : ''}
+      </div>
+    `;
+
+    // Like toggle
+    postDiv.querySelector(".like-btn").addEventListener("click", async () => {
+      const postRef = doc(db, "posts", postId);
+      try {
+        if (liked) {
+          await updateDoc(postRef, {
+            likes: post.likes.filter(uid => uid !== auth.currentUser.uid)
+          });
+        } else {
+          await updateDoc(postRef, {
+            likes: [...post.likes, auth.currentUser.uid]
+          });
+        }
+      } catch (e) {
+        alert("Failed to update like: " + e.message);
+      }
+    });
+
+    // Edit post
+    if (isOwner) {
+      const editBtn = postDiv.querySelector(".edit-btn");
+      const deleteBtn = postDiv.querySelector(".delete-btn");
+
+      editBtn.addEventListener("click", () => {
+        const contentDiv = postDiv.querySelector(".post-content");
+        const editArea = document.createElement("textarea");
+        editArea.className = "edit-area";
+        editArea.value = post.content;
+        contentDiv.replaceWith(editArea);
+
+        const saveBtn = document.createElement("button");
+        saveBtn.className = "save-btn";
+        saveBtn.textContent = "Save";
+        postDiv.querySelector(".post-actions").appendChild(saveBtn);
+
+        saveBtn.addEventListener("click", async () => {
+          const newContent = editArea.value.trim();
+          if (!newContent) {
+            alert("Post content cannot be empty.");
+            return;
+          }
+          try {
+            await updateDoc(doc(db, "posts", postId), {
+              content: newContent
+            });
+            editArea.replaceWith(contentDiv);
+            contentDiv.textContent = newContent;
+            saveBtn.remove();
+          } catch (e) {
+            alert("Failed to save post: " + e.message);
+          }
+        });
+      });
+
+      // Delete post
+      deleteBtn.addEventListener("click", async () => {
+        if (confirm("Delete this post?")) {
+          try {
+            await deleteDoc(doc(db, "posts", postId));
+          } catch (e) {
+            alert("Failed to delete post: " + e.message);
+          }
+        }
+      });
+    }
+
+    return postDiv;
+  }
+
+  // Listen to posts realtime and update UI
+  function listenToPosts() {
+    const q = query(collection(db, "posts"), orderBy("createdAt", "desc"));
+    onSnapshot(q, snapshot => {
+      postsList.innerHTML = "";
+      snapshot.forEach(docSnap => {
+        const postElem = renderPost(docSnap);
+        postsList.appendChild(postElem);
+      });
+    });
+  }
+
+  // PHONE AUTH with reCAPTCHA
+  let recaptchaVerifier;
+  let confirmationResult;
+
+  function setupRecaptcha() {
+    recaptchaVerifier = new RecaptchaVerifier('recaptcha-container', {
+      size: 'normal',
+      callback: (response) => {
+        phoneAuthMessage.textContent = "";
+      },
+      'expired-callback': () => {
+        phoneAuthMessage.textContent = "reCAPTCHA expired. Please verify again.";
+      }
+    }, auth);
+    recaptchaVerifier.render();
+  }
+
+  sendOTPBtn.addEventListener("click", async () => {
+    phoneAuthMessage.textContent = "";
+    const phoneNumber = phoneNumberInput.value.trim();
+    if (!phoneNumber) {
+      phoneAuthMessage.style.color = "red";
+      phoneAuthMessage.textContent = "Enter a valid phone number (with country code).";
+      return;
+    }
+    try {
+      confirmationResult = await signInWithPhoneNumber(auth, phoneNumber, recaptchaVerifier);
+      phoneAuthMessage.style.color = "green";
+      phoneAuthMessage.textContent = "OTP sent! Check your phone.";
+      otpSection.classList.remove("hidden");
+      sendOTPBtn.disabled = true;
+    } catch (error) {
+      phoneAuthMessage.style.color = "red";
+      phoneAuthMessage.textContent = error.message;
+      if (error.code === "auth/too-many-requests") {
+        phoneAuthMessage.textContent = "Too many requests, please try again later.";
+      }
+      console.error(error);
+    }
+  });
+
+  verifyOTPBtn.addEventListener("click", async () => {
+    const code = otpInput.value.trim();
+    if (!code) {
+      phoneAuthMessage.style.color = "red";
+      phoneAuthMessage.textContent = "Enter the OTP code.";
+      return;
+    }
+    try {
+      const result = await confirmationResult.confirm(code);
+      phoneAuthMessage.style.color = "green";
+      phoneAuthMessage.textContent = "Phone number verified & logged in!";
+    } catch (error) {
+      phoneAuthMessage.style.color = "red";
+      phoneAuthMessage.textContent = "Invalid OTP, try again.";
+      console.error(error);
+    }
+  });
+
+  // Update dashboard UI after login
+  onAuthStateChanged(auth, async (user) => {
+    if (user) {
+      // Show dashboard
+      showView(dashboard);
+      userEmailOrPhone.textContent = user.email || user.phoneNumber || "User";
+
+      // Email verification UI
+      if (user.emailVerified || user.phoneNumber) {
+        emailVerifiedMessage.textContent = "✅ Email verified / Phone authenticated.";
+        emailVerifyActions.style.display = "none";
+      } else {
+        emailVerifiedMessage.textContent = "❌ Please verify your email to unlock full features.";
+        emailVerifyActions.style.display = "block";
+      }
+
+      // Start listening to posts
+      listenToPosts();
+
+    } else {
+      // No user logged in, show login form with email method active by default
+      setToggleActive("email");
+    }
+  });
+
+  // Init recaptcha
+  setupRecaptcha();
+</script>
+
+</body>
+</html>
