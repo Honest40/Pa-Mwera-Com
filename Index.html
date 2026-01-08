@@ -5,300 +5,257 @@
 <title>Pamwera ZM</title>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-<script type="module">
-import { initializeApp } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-app.js";
-import {
- getAuth,
- createUserWithEmailAndPassword,
- signInWithEmailAndPassword,
- onAuthStateChanged,
- signOut
-} from "https://www.gstatic.com/firebasejs/9.23.0/firebase-auth.js";
-import {
- getDatabase,
- ref,
- set,
- push,
- onChildAdded,
- onValue,
- get
-} from "https://www.gstatic.com/firebasejs/9.23.0/firebase-database.js";
-import {
- getStorage,
- ref as sRef,
- uploadBytes,
- getDownloadURL
-} from "https://www.gstatic.com/firebasejs/9.23.0/firebase-storage.js";
+<!-- 🔴 FIREBASE COMPAT (classic scripts) -->
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-storage-compat.js"></script>
 
-/* 🔐 FIREBASE CONFIG — UNCHANGED */
+<script>
+/* 🔐 FIREBASE CONFIG */
 const firebaseConfig = {
- apiKey: "AIzaSyBV3Gq6_Xe_i6C1uX8LKKjk-sNy2K13bII",
- authDomain: "hb-live-chart.firebaseapp.com",
- databaseURL: "https://hb-live-chart-default-rtdb.firebaseio.com",
- projectId: "hb-live-chart",
- storageBucket: "hb-live-chart.firebasestorage.app",
- messagingSenderId: "523823843592",
- appId: "1:523823843592:web:2c162475c40c2be9ed04bd"
+  apiKey: "AIzaSyBV3Gq6_Xe_i6C1uX8LKKjk-sNy2K13bII",
+  authDomain: "hb-live-chart.firebaseapp.com",
+  databaseURL: "https://hb-live-chart-default-rtdb.firebaseio.com",
+  projectId: "hb-live-chart",
+  storageBucket: "hb-live-chart.firebasestorage.app",
+  messagingSenderId: "523823843592",
+  appId: "1:523823843592:web:2c162475c40c2be9ed04bd"
 };
 
-const app = initializeApp(firebaseConfig);
-const auth = getAuth(app);
-const db = getDatabase(app);
-const storage = getStorage(app);
+firebase.initializeApp(firebaseConfig);
+
+const auth = firebase.auth();
+const db = firebase.database();
+const storage = firebase.storage();
 
 let currentUser = null;
 let currentRoom = "public";
 let messageListener = null;
+let replyTo = null;
 
-window.addEventListener("DOMContentLoaded", () => {
+/* ===== DOM ELEMENTS ===== */
+const authBox = document.getElementById("authBox");
+const appBox = document.getElementById("appBox");
+const email = document.getElementById("email");
+const password = document.getElementById("password");
+const msg = document.getElementById("msg");
+const file = document.getElementById("file");
+const messages = document.getElementById("messages");
+const chatTitle = document.getElementById("chatTitle");
+const rooms = document.getElementById("rooms");
+const roomName = document.getElementById("roomName");
+const inboxUsers = document.getElementById("inboxUsers");
 
- /* ===== DOM ===== */
- const email = document.getElementById("email");
- const password = document.getElementById("password");
- const authBox = document.getElementById("authBox");
- const appBox = document.getElementById("appBox");
- const msg = document.getElementById("msg");
- const file = document.getElementById("file");
- const messages = document.getElementById("messages");
- const chatTitle = document.getElementById("chatTitle");
- const rooms = document.getElementById("rooms");
- const roomName = document.getElementById("roomName");
- const inboxUsers = document.getElementById("inboxUsers");
+const pname = document.getElementById("pname");
+const plocation = document.getElementById("plocation");
+const pstatus = document.getElementById("pstatus");
 
- const emojiPanel = document.getElementById("emojiPanel");
- const replyBox = document.getElementById("replyBox");
- const replyText = document.getElementById("replyText");
- const recordBtn = document.getElementById("recordBtn");
+const emojiPanel = document.getElementById("emojiPanel");
+const replyBox = document.getElementById("replyBox");
+const replyText = document.getElementById("replyText");
+const recordBtn = document.getElementById("recordBtn");
 
- const pname = document.getElementById("pname");
- const plocation = document.getElementById("plocation");
- const pstatus = document.getElementById("pstatus");
+/* ===== AUTH ===== */
+function login() {
+  auth.signInWithEmailAndPassword(email.value, password.value)
+  .catch(e => alert(e.message));
+}
+function register() {
+  auth.createUserWithEmailAndPassword(email.value, password.value)
+  .catch(e => alert(e.message));
+}
+function logout() {
+  auth.signOut();
+}
 
- let replyTo = null;
-
- /* ===== AUTH ===== */
- window.login = async () => {
-  await signInWithEmailAndPassword(auth, email.value, password.value)
-   .catch(e => alert(e.message));
- };
-
- window.register = async () => {
-  await createUserWithEmailAndPassword(auth, email.value, password.value)
-   .catch(e => alert(e.message));
- };
-
- window.logout = () => signOut(auth);
-
- onAuthStateChanged(auth, user => {
-  if (!user) {
-   authBox.style.display = "block";
-   appBox.style.display = "none";
-   return;
-  }
+/* ===== AUTH STATE ===== */
+auth.onAuthStateChanged(user => {
+  if(!user){ authBox.style.display="block"; appBox.style.display="none"; return; }
   currentUser = user;
-  authBox.style.display = "none";
-  appBox.style.display = "block";
+  authBox.style.display="none";
+  appBox.style.display="block";
   loadProfile();
   loadRooms();
   loadInboxUsers();
   switchRoom("public");
- });
+});
 
- /* ===== PROFILE ===== */
- function loadProfile() {
-  get(ref(db, "profiles/" + currentUser.uid)).then(s => {
-   if (!s.exists()) return;
-   pname.value = s.val().name || "";
-   plocation.value = s.val().location || "";
-   pstatus.value = s.val().status || "";
+/* ===== PROFILE ===== */
+function loadProfile(){
+  db.ref("profiles/"+currentUser.uid).once("value").then(s=>{
+    if(!s.exists()) return;
+    pname.value = s.val().name||"";
+    plocation.value = s.val().location||"";
+    pstatus.value = s.val().status||"";
   });
- }
+}
+function saveProfile(){
+  db.ref("profiles/"+currentUser.uid).set({
+    name: pname.value,
+    location: plocation.value,
+    status: pstatus.value
+  }).then(()=>alert("Profile saved"));
+}
 
- window.saveProfile = () => {
-  set(ref(db, "profiles/" + currentUser.uid), {
-   name: pname.value,
-   location: plocation.value,
-   status: pstatus.value
-  }).then(() => alert("Profile saved"));
- };
-
- /* ===== ROOMS ===== */
- function loadRooms() {
-  onValue(ref(db, "rooms"), snap => {
-   rooms.innerHTML = "";
-   snap.forEach(r => {
-    const div = document.createElement("div");
-    div.className = "room";
-    div.textContent = r.val().name;
-    div.onclick = () => switchRoom(r.key);
-    rooms.appendChild(div);
-   });
+/* ===== ROOMS ===== */
+function loadRooms(){
+  db.ref("rooms").on("value", snap=>{
+    rooms.innerHTML="";
+    snap.forEach(r=>{
+      const d = r.val();
+      const div = document.createElement("div");
+      div.className="room";
+      div.textContent=d.name;
+      div.onclick=()=>switchRoom(r.key);
+      rooms.appendChild(div);
+    });
   });
- }
+}
+function createRoom(){
+  const id = db.ref("rooms").push().key;
+  db.ref("rooms/"+id).set({ name:roomName.value, admin:currentUser.uid });
+  roomName.value="";
+}
 
- window.createRoom = () => {
-  const id = push(ref(db, "rooms")).key;
-  set(ref(db, "rooms/" + id), {
-   name: roomName.value,
-   admin: currentUser.uid
-  });
-  roomName.value = "";
- };
-
- /* ===== CHAT (ROOMS) ===== */
- function switchRoom(id) {
+/* ===== CHAT (ROOMS & SEEN) ===== */
+function switchRoom(id){
   currentRoom = id;
-  chatTitle.innerText = id;
-  messages.innerHTML = "";
-  if (messageListener) messageListener();
+  chatTitle.innerText=id;
+  messages.innerHTML="";
+  if(messageListener) messageListener.off();
 
-  messageListener = onChildAdded(ref(db, "chats/" + id), snap => {
-   const m = snap.val();
-   const div = document.createElement("div");
-   div.className = "msg";
-   div.innerHTML = `
-    <strong>${m.name || m.email}</strong><br>
-    ${m.reply ? `<em>Reply: ${m.reply}</em><br>` : ""}
-    ${m.text || ""}
-    ${m.file ? `<br><a href="${m.file}" target="_blank">📎 File</a>` : ""}
-    ${m.audio ? `<audio controls src="${m.audio}"></audio>` : ""}
-   `;
-   messages.appendChild(div);
-   messages.scrollTop = messages.scrollHeight;
+  messageListener = db.ref("chats/"+id).on("child_added", snap=>{
+    const m = snap.val();
+    if(m.from !== currentUser.uid)
+      db.ref("chats/"+id+"/"+snap.key+"/seen/"+currentUser.uid).set(true);
+
+    const seenUsers = m.seen ? Object.keys(m.seen).filter(u=>u!==m.from) : [];
+    const statusIcon = (m.from===currentUser.uid) ? (seenUsers.length?"✅":"🕓") : "";
+
+    const div = document.createElement("div");
+    div.className="msg";
+    div.innerHTML = `<strong>${m.name||m.email}</strong> ${statusIcon}<br>
+      ${m.reply?`<em>Reply: ${m.reply}</em><br>`:""}
+      ${m.text||""}
+      ${m.file?`<br><a href="${m.file}" target="_blank">📎 File</a>`:""}
+      ${m.audio?`<audio controls src="${m.audio}"></audio>`:""}
+    `;
+    messages.appendChild(div);
+    messages.scrollTop = messages.scrollHeight;
   });
- }
+}
 
- /* ===== SEND (ROOMS/INBOX OVERRIDE SAFE) ===== */
- window.send = async () => {
-  if (!msg.value && !file.files[0]) return;
-
+/* ===== SEND ===== */
+function send(){
+  if(!msg.value && !file.files[0]) return;
   let fileURL = "";
-  if (file.files[0]) {
-   const r = sRef(storage, (currentRoom.startsWith("inbox")?"inbox/files/":"files/") + Date.now() + "_" + file.files[0].name);
-   await uploadBytes(r, file.files[0]);
-   fileURL = await getDownloadURL(r);
+
+  if(file.files[0]){
+    const f = file.files[0];
+    const storageRef = storage.ref("files/"+Date.now()+"_"+f.name);
+    storageRef.put(f).then(()=>storageRef.getDownloadURL().then(url=>{
+      fileURL = url;
+      pushMessage();
+    }));
+  } else { pushMessage(); }
+
+  function pushMessage(){
+    db.ref("chats/"+currentRoom).push({
+      text: msg.value,
+      reply: replyTo,
+      file: fileURL,
+      email: currentUser.email,
+      name: pname.value || currentUser.email,
+      from: currentUser.uid,
+      time: Date.now(),
+      seen: { [currentUser.uid]: true }
+    });
+    replyTo=null; replyBox.style.display="none"; msg.value=""; file.value="";
   }
+}
 
-  const p = await get(ref(db, "profiles/" + currentUser.uid));
-  const name = p.exists() ? p.val().name : currentUser.email;
+/* ===== EMOJI ===== */
+function addEmoji(e){ msg.value+=e; }
+msg.addEventListener("focus",()=>emojiPanel.style.display="flex");
 
-  push(ref(db, (currentRoom.startsWith("inbox")?"inbox/":"chats/") + currentRoom, {
-   text: msg.value,
-   reply: replyTo,
-   file: fileURL,
-   email: currentUser.email,
-   name,
-   from: currentUser.uid,
-   time: Date.now()
-  }));
+/* ===== REPLY ===== */
+function replyMessage(t){ replyTo=t; replyText.innerText=t; replyBox.style.display="flex"; }
+function cancelReply(){ replyTo=null; replyBox.style.display="none"; }
 
-  replyTo = null;
-  replyBox.style.display = "none";
-  msg.value = "";
-  file.value = "";
- };
-
- /* ===== EMOJI ===== */
- window.addEmoji = e => msg.value += e;
- msg.addEventListener("focus", () => emojiPanel.style.display = "block");
-
- /* ===== REPLY ===== */
- window.replyMessage = t => {
-  replyTo = t;
-  replyText.innerText = t;
-  replyBox.style.display = "block";
- };
- window.cancelReply = () => {
-  replyTo = null;
-  replyBox.style.display = "none";
- };
-
- /* ===== VOICE ===== */
- let recorder, audioChunks = [];
- recordBtn.onmousedown = async () => {
-  const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+/* ===== VOICE ===== */
+let recorder, audioChunks=[];
+recordBtn.onmousedown = async()=>{
+  const stream = await navigator.mediaDevices.getUserMedia({audio:true});
   recorder = new MediaRecorder(stream);
   recorder.start();
-  audioChunks = [];
-  recorder.ondataavailable = e => audioChunks.push(e.data);
- };
- recordBtn.onmouseup = () => {
+  audioChunks=[];
+  recorder.ondataavailable = e=>audioChunks.push(e.data);
+};
+recordBtn.onmouseup = async()=>{
   recorder.stop();
-  recorder.onstop = async () => {
-   const blob = new Blob(audioChunks, { type: "audio/webm" });
-   const r = sRef(storage, (currentRoom.startsWith("inbox")?"inbox/voices/":"voices/") + Date.now() + ".webm");
-   await uploadBytes(r, blob);
-   const url = await getDownloadURL(r);
-   push(ref(db, (currentRoom.startsWith("inbox")?"inbox/":"chats/") + currentRoom, {
-    audio: url,
-    email: currentUser.email,
-    from: currentUser.uid,
-    time: Date.now()
-   }));
+  recorder.onstop = async()=>{
+    const blob = new Blob(audioChunks,{type:"audio/webm"});
+    const r = storage.ref("voices/"+Date.now()+".webm");
+    await r.put(blob);
+    const url = await r.getDownloadURL();
+    db.ref("chats/"+currentRoom).push({audio:url,email:currentUser.email,from:currentUser.uid,time:Date.now(),seen:{[currentUser.uid]:true}});
   };
- };
+};
 
- /* ===== INBOX ===== */
- function loadInboxUsers() {
-  onValue(ref(db,"profiles"), snap=>{
-   inboxUsers.innerHTML="";
-   snap.forEach(u=>{
-    if(u.key===currentUser.uid) return;
-    const div=document.createElement("div");
-    div.className="room";
-    div.textContent=u.val().name || "User";
-    div.onclick=()=>openInbox(u.key);
-    inboxUsers.appendChild(div);
-   });
+/* ===== INBOX USERS ===== */
+function loadInboxUsers(){
+  db.ref("profiles").on("value", snap=>{
+    inboxUsers.innerHTML="";
+    snap.forEach(u=>{
+      if(u.key===currentUser.uid) return;
+      const div = document.createElement("div");
+      div.className="room";
+      div.textContent = u.val().name||"User";
+      div.onclick=()=>openInbox(u.key);
+      inboxUsers.appendChild(div);
+    });
   });
- }
+}
 
- function openInbox(otherUserId){
+function openInbox(otherUserId){
   const inboxId=[currentUser.uid,otherUserId].sort().join("_");
-  switchInbox(inboxId,otherUserId);
- }
-
- function switchInbox(inboxId,otherUserId){
-  currentRoom="inbox_"+inboxId;
+  currentRoom = "inbox_"+inboxId;
   chatTitle.innerText="Inbox Chat";
   messages.innerHTML="";
-  if(messageListener) messageListener();
+  if(messageListener) messageListener.off();
 
-  messageListener = onChildAdded(ref(db,"inbox/"+inboxId), snap=>{
-   const m=snap.val();
-   const div=document.createElement("div");
-   div.className="msg";
-   div.innerHTML = `
-    <strong>${m.from===currentUser.uid?"You":"User"}</strong><br>
-    ${m.text||""}
-    ${m.file?`<br><a href="${m.file}" target="_blank">📎 File</a>`:""}
-    ${m.audio?`<audio controls src="${m.audio}"></audio>`:""}
-   `;
-   messages.appendChild(div);
-   messages.scrollTop=messages.scrollHeight;
+  messageListener = db.ref("inbox/"+inboxId).on("child_added", snap=>{
+    const m = snap.val();
+    if(m.from !== currentUser.uid)
+      db.ref("inbox/"+inboxId+"/"+snap.key+"/seen/"+currentUser.uid).set(true);
+    const div = document.createElement("div");
+    div.className="msg";
+    div.innerHTML = `<strong>${m.from===currentUser.uid?"You":"User"}</strong><br>
+      ${m.text||""}
+      ${m.file?`<br><a href="${m.file}" target="_blank">📎 File</a>`:""}
+      ${m.audio?`<audio controls src="${m.audio}"></audio>`:""}`;
+    messages.appendChild(div);
+    messages.scrollTop = messages.scrollHeight;
   });
 
-  window.send = async ()=>{
-   if(!msg.value && !file.files[0]) return;
-   let fileURL="";
-   if(file.files[0]){
-    const r = sRef(storage,"inbox/"+Date.now()+"_"+file.files[0].name);
-    await uploadBytes(r,file.files[0]);
-    fileURL = await getDownloadURL(r);
-   }
-   push(ref(db,"inbox/"+inboxId),{
-    text:msg.value,
-    file:fileURL,
-    from:currentUser.uid,
-    to:otherUserId,
-    time:Date.now()
-   });
-   msg.value="";
-   file.value="";
+  window.send = function(){
+    if(!msg.value && !file.files[0]) return;
+    let fileURL="";
+    if(file.files[0]){
+      const f=file.files[0];
+      const storageRef = storage.ref("inbox/"+Date.now()+"_"+f.name);
+      storageRef.put(f).then(()=>storageRef.getDownloadURL().then(url=>{
+        fileURL = url;
+        pushInbox();
+      }));
+    } else pushInbox();
+    function pushInbox(){
+      db.ref("inbox/"+inboxId).push({text:msg.value,file:fileURL,from:currentUser.uid,to:otherUserId,time:Date.now(),seen:{[currentUser.uid]:true}});
+      msg.value=""; file.value="";
+    }
   };
- }
-
-});
+}
 </script>
 
 <style>
@@ -318,12 +275,13 @@ input,button{width:100%;padding:10px;margin:4px 0}
 button{background:#c40000;color:#fff;border:none;border-radius:6px}
 .room{padding:8px;border:1px solid #ddd;margin-bottom:5px;border-radius:6px;cursor:pointer}
 .room:hover{background:#ffeaea}
+#emojiPanel{padding:10px;background:#fff;border-top:1px solid #ccc;display:flex;gap:5px;flex-wrap:wrap}
+#replyBox{padding:8px;background:#ffeaea;border-left:4px solid #c40000;margin:5px 0;display:flex;justify-content:space-between;align-items:center}
 @media(max-width:768px){
  #chatPage{flex-direction:column}
  .sidebar{width:100%;border-right:none;border-bottom:2px solid #c40000}
 }
 </style>
-</head>
 
 <body>
 <div class="header">Pamwera ZM</div>
@@ -372,9 +330,14 @@ button{background:#c40000;color:#fff;border:none;border-radius:6px}
  <span onclick="addEmoji('😀')">😀</span>
  <span onclick="addEmoji('😂')">😂</span>
  <span onclick="addEmoji('😍')">😍</span>
+ <span onclick="addEmoji('👍')">👍</span>
+ <span onclick="addEmoji('🙏')">🙏</span>
 </div>
 
 <div id="replyBox">Replying: <span id="replyText"></span>
+<button onclick="cancelReply()">✖</button></div>
+
+<button id="recordBtn">🎤 Hold to Record</button>
 
 </body>
 </html>
